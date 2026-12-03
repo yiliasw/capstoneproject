@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+pydantic
+sqlalchemy
+google-cloud-storage
+python-dotenv
+pandas
+streamlit
+plotly
+requests

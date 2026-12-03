@@ -1,0 +1,14 @@
+flowchart TD
+    A[Dataset CSV] -->|POST /data/upload| B[Store raw snapshot<br/>GCS/AWS raw/]
+    B --> C[Validate<br/>Pydantic: types, ranges, duplicate IDs]
+    C -->|invalid rows| R[Validation report]
+    C -->|valid rows| D[Clean, transform and normalize]
+    D --> E[Store cleaned version<br/>GCS/AWS clean/]
+    D --> F[(Load normalized tables<br/>SQLite)]
+    F --> G[Train / score risk model]
+    G --> H[(risk_scores table)]
+    F --> I[Aggregation endpoints<br/>/stats/*]
+    H --> J[Risk endpoints<br/>/risk/*]
+    I --> K[Streamlit + Plotly charts]
+    J --> K
+    F -->|POST /backup| L[GCS/AWS backups/]

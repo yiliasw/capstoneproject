@@ -1,0 +1,6 @@
+flowchart LR
+    FE[Streamlit Dashboard<br/>src/frontend]
+    FE -->|HTTP / JSON| API[FastAPI Backend]
+    API -->|SQLAlchemy| DB[(SQLite)]
+    API -->|cloud storage| GCS[(GCS/AWS)]
+    DB --> GCS[(GCS/AWS)]

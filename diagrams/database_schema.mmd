@@ -1,0 +1,74 @@
+erDiagram
+    DATASETS ||--o{ STUDENTS : contains
+    STUDENTS ||--|| SOCIOECONOMIC : has
+    STUDENTS ||--|| ENROLLMENT : has
+    STUDENTS ||--|| ACADEMIC_PERFORMANCE : has
+    STUDENTS ||--|| WELLBEING : has
+    STUDENTS ||--o{ RISK_SCORES : receives
+
+    DATASETS {
+        int dataset_id PK
+        string filename
+        string gcs_raw_uri
+        string gcs_clean_uri
+        int row_count
+        string checksum
+        datetime uploaded_at
+    }
+    STUDENTS {
+        int student_id PK
+        int dataset_id FK
+        int age
+        string gender
+        string nationality
+        bool first_generation
+        bool disability_status
+        bool international_student
+        bool dropout
+    }
+    SOCIOECONOMIC {
+        int student_id PK, FK
+        string family_income_level
+        bool scholarship_holder
+        bool tuition_up_to_date
+        bool part_time_job
+        int weekly_work_hours
+        int commute_time_mins
+    }
+    ENROLLMENT {
+        int student_id PK, FK
+        string course_type
+        string study_mode
+        int semester
+        float admission_grade
+        float previous_qualification_grade
+        int units_enrolled
+        int units_passed
+        int units_failed
+    }
+    ACADEMIC_PERFORMANCE {
+        int student_id PK, FK
+        float gpa_semester_1
+        float gpa_semester_2
+        float attendance_rate
+        float assignments_submitted_rate
+        int missed_deadlines
+        int library_visits_per_month
+        float lms_logins_per_week
+    }
+    WELLBEING {
+        int student_id PK, FK
+        int stress_level
+        bool mental_health_support
+        int satisfaction_score
+        float sleep_hours
+        bool extracurricular_activities
+    }
+    RISK_SCORES {
+        int score_id PK
+        int student_id FK
+        string model_version
+        float risk_probability
+        string risk_tier
+        datetime scored_at
+    }
