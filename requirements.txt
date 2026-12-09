@@ -8,3 +8,8 @@ pandas
 streamlit
 plotly
 requests
+python-multipart
+flake8
+pytest
+pytest-cov
+httpx
