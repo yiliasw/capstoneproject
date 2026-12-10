@@ -139,6 +139,7 @@ class AcademicPerformance(Base):
 
     student = relationship("Student", back_populates="academic_performance")
 
+
 class Wellbeing(Base):
     __tablename__ = "wellbeing"
 
@@ -154,6 +155,7 @@ class Wellbeing(Base):
     extracurricular_activities = Column(Boolean)
 
     student = relationship("Student", back_populates="wellbeing")
+
 
 class RiskScore(Base):
     """A model's predicted dropout risk for a student at a point in time."""
@@ -173,8 +175,10 @@ class RiskScore(Base):
 
     student = relationship("Student", back_populates="risk_scores")
 
+
 def init_db():
     Base.metadata.create_all(bind=engine)
+
 
 def get_db():
     db = SessionLocal()
