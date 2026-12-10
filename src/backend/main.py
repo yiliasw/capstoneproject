@@ -244,6 +244,7 @@ def join_and_filter(query, filters, tables=()):
         query = query.filter(Student.dropout == filters.dropout)
     return query
 
+
 def student_query(db, filters):
     """Query for Student objects with their four detail tables loaded."""
     query = join_and_filter(db.query(Student), filters, DETAIL_TABLES)
@@ -254,6 +255,7 @@ def student_query(db, filters):
         contains_eager(Student.wellbeing),
     )
 
+
 def student_to_dict(student):
     """Combine a student and its detail tables into one flat dict."""
     record = {}
@@ -263,6 +265,7 @@ def student_to_dict(student):
         for column in part.__table__.columns:
             record[column.name] = getattr(part, column.name)
     return record
+
 
 def student_profile(db, student_id):
     """Flat student record plus latest risk score, or None if not found."""
@@ -285,15 +288,19 @@ def student_profile(db, student_id):
         }
     return record
 
+
 def round_or_none(value, digits=3):
     return round(value, digits) if value is not None else None
+
 
 def timestamp():
     return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
+
 def safe_filename(name):
     """Keep only the base name and safe characters from an uploaded name."""
     return re.sub(r"[^A-Za-z0-9._-]", "_", Path(name).name)
+
 
 def local_storage_path(name):
     """Path inside the local storage folder, blocking ../ tricks."""
@@ -302,6 +309,7 @@ def local_storage_path(name):
     if root not in path.parents:
         raise FileNotFoundError(name)
     return path
+
 
 def save_file(local_path, name, content_type):
     """Store a file (e.g. raw/data.csv) in GCS or locally. Returns its URI."""
@@ -314,6 +322,7 @@ def save_file(local_path, name, content_type):
     shutil.copyfile(local_path, dest)
     return f"local://{name}"
 
+
 def delete_file(name):
     if bucket:
         blob = bucket.blob(name)
@@ -321,6 +330,7 @@ def delete_file(name):
             blob.delete()
     else:
         local_storage_path(name).unlink(missing_ok=True)
+
 
 def get_signed_url(name):
     """Temporary GCS download link. Raises FileNotFoundError."""
@@ -333,11 +343,13 @@ def get_signed_url(name):
         method="GET",
     )
 
+
 @app.get("/health")
 def health(db: Session = Depends(get_db)):
     students = db.query(func.count(Student.student_id)).scalar()
     return {"status": "ok", "students": students,
             "storage": "gcs" if bucket else "local"}
+
 
 @app.post("/data/upload", response_model=UploadResultModel)
 def upload_dataset(file: UploadFile = File(...),
@@ -374,6 +386,7 @@ def upload_dataset(file: UploadFile = File(...),
     result["raw_file_uri"] = raw_uri
     return result
 
+
 @app.get("/data/datasets", response_model=List[DatasetModel])
 def get_datasets(db: Session = Depends(get_db)):
     datasets = db.query(Dataset).order_by(Dataset.dataset_id).all()
@@ -389,6 +402,7 @@ def get_datasets(db: Session = Depends(get_db)):
         } for d in datasets
     ]
 
+
 @app.delete("/data/datasets/{dataset_id}")
 def delete_dataset(dataset_id: int, db: Session = Depends(get_db)):
     """Delete a dataset; the database cascades to all of its students."""
@@ -400,6 +414,7 @@ def delete_dataset(dataset_id: int, db: Session = Depends(get_db)):
     if not deleted:
         raise HTTPException(status_code=404, detail="Dataset not found")
     return {"message": f"Dataset {dataset_id} deleted"}
+
 
 @app.get("/data/retrieve", response_model=StudentPageModel)
 def retrieve_students(filters: StudentFilters = Depends(),
@@ -423,12 +438,14 @@ def retrieve_students(filters: StudentFilters = Depends(),
         "items": [student_to_dict(s) for s in students],
     }
 
+
 @app.get("/students/{student_id}", response_model=StudentProfileModel)
 def get_student(student_id: int, db: Session = Depends(get_db)):
     student = student_profile(db, student_id)
     if student is None:
         raise HTTPException(status_code=404, detail="Student not found")
     return student
+
 
 @app.post("/students", response_model=StudentProfileModel, status_code=201)
 def create_student(new_student: NewStudentModel,
@@ -447,6 +464,7 @@ def create_student(new_student: NewStudentModel,
     stats_cache.clear()
     return student_profile(db, new_student.student_id)
 
+
 @app.put("/students/{student_id}", response_model=StudentProfileModel)
 def update_student(student_id: int, updated: StudentModel,
                    db: Session = Depends(get_db)):
@@ -464,6 +482,7 @@ def update_student(student_id: int, updated: StudentModel,
     stats_cache.clear()
     return student_profile(db, student_id)
 
+
 @app.delete("/students/{student_id}")
 def delete_student(student_id: int, db: Session = Depends(get_db)):
     """Delete a student; the database cascades to the detail tables."""
@@ -475,6 +494,7 @@ def delete_student(student_id: int, db: Session = Depends(get_db)):
     if not deleted:
         raise HTTPException(status_code=404, detail="Student not found")
     return {"message": f"Student {student_id} deleted"}
+
 
 @app.get("/stats/summary", response_model=SummaryModel)
 def get_summary(filters: StudentFilters = Depends(),
@@ -591,6 +611,7 @@ def get_correlations(filters: StudentFilters = Depends(),
     stats_cache[cache_key] = result
     return result
 
+
 @app.get("/files", response_model=List[FileModel])
 def list_files(prefix: str = ""):
     """List stored files, e.g. prefix=raw/ or prefix=backups/."""
@@ -612,6 +633,7 @@ def list_files(prefix: str = ""):
             })
     return files
 
+
 @app.get("/files/url", response_model=FileUrlModel)
 def get_file_url(name: str, request: Request):
     """Download link for a stored file (a signed URL when using GCS)."""
@@ -627,6 +649,7 @@ def get_file_url(name: str, request: Request):
     url = request.url_for("download_file").include_query_params(name=name)
     return {"name": name, "url": str(url), "expires_in_minutes": None}
 
+
 @app.get("/files/download")
 def download_file(name: str):
     """Download a stored file (redirects to a signed URL when using GCS)."""
@@ -639,6 +662,7 @@ def download_file(name: str):
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="File not found")
     return FileResponse(path, filename=path.name)
+
 
 @app.post("/admin/backup", response_model=BackupModel)
 def backup_database():
