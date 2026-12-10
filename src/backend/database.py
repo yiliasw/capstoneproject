@@ -26,8 +26,10 @@ def _enable_foreign_keys(dbapi_connection, connection_record):
     cursor.execute("PRAGMA foreign_keys=ON")
     cursor.close()
 
+
 def utc_now():
     return datetime.now(timezone.utc)
+
 
 class Dataset(Base):
     """One uploaded version of the CSV and its cloud storage locations."""
@@ -44,6 +46,7 @@ class Dataset(Base):
     students = relationship(
         "Student", back_populates="dataset", cascade="all, delete-orphan"
     )
+
 
 class Student(Base):
     """Core student record: demographics and the dropout outcome."""
@@ -85,6 +88,7 @@ class Student(Base):
         "RiskScore", back_populates="student", cascade="all, delete-orphan"
     )
 
+
 class Socioeconomic(Base):
     __tablename__ = "socioeconomic"
 
@@ -101,6 +105,7 @@ class Socioeconomic(Base):
     commute_time_mins = Column(Integer)
 
     student = relationship("Student", back_populates="socioeconomic")
+
 
 class Enrollment(Base):
     __tablename__ = "enrollment"
@@ -120,6 +125,7 @@ class Enrollment(Base):
     units_failed = Column(Integer)
 
     student = relationship("Student", back_populates="enrollment")
+
 
 class AcademicPerformance(Base):
     __tablename__ = "academic_performance"
