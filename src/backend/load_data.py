@@ -1,10 +1,4 @@
-"""Load the student dropout CSV into the SQLite tables.
-
-Each CSV row is split across the students, socioeconomic, enrollment,
-academic_performance and wellbeing tables, and the file itself is recorded
-in the datasets table.
-"""
-
+"""Load the student dropout CSV into the SQLite tables."""
 import hashlib
 import sys
 from pathlib import Path
@@ -19,12 +13,9 @@ from src.backend.database import (
 
 DEFAULT_CSV = PROJECT_ROOT / "data" / "student_dropout_risk_2026.csv"
 
-# Tables filled from the CSV, in insert order (students first, because the
-# other tables have foreign keys pointing at it).
 CSV_TABLES = [Student, Socioeconomic, Enrollment, AcademicPerformance,
               Wellbeing]
 
-# Columns stored as 0/1 in the CSV that become booleans in the database.
 BOOL_COLUMNS = [
     "first_generation", "disability_status", "international_student",
     "dropout", "scholarship_holder", "tuition_up_to_date", "part_time_job",
@@ -121,10 +112,7 @@ def clean(df):
 
 
 def load_csv(csv_path, gcs_raw_uri=None, gcs_clean_uri=None):
-    """Validate, clean and insert a CSV. Returns a summary dict.
-
-    Written as a function so the /data/upload endpoint can reuse it.
-    """
+    """Validate, clean and insert a CSV. Returns a summary dict."""
     csv_path = Path(csv_path)
     init_db()
     checksum = file_checksum(csv_path)
@@ -161,10 +149,7 @@ def load_csv(csv_path, gcs_raw_uri=None, gcs_clean_uri=None):
 
 
 def _insert(valid, filename, checksum, gcs_raw_uri, gcs_clean_uri):
-    """Insert the dataset row and all student rows in one transaction.
-
-    If any insert fails, nothing is saved.
-    """
+    """Insert the dataset row and all student rows in one transaction."""
     with engine.begin() as conn:
         result = conn.execute(Dataset.__table__.insert().values(
             filename=filename,

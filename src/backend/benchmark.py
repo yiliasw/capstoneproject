@@ -1,13 +1,4 @@
-"""Measure API response times for the key endpoints.
-
-Start the API first, then run from the project root:
-    uvicorn src.backend.main:app
-    python -m src.backend.benchmark            # 30 requests per endpoint
-    python -m src.backend.benchmark --runs 50
-
-Prints a Markdown table with each endpoint's first-request time (before
-anything is cached) and the median and 95th percentile of the repeats.
-"""
+"""Measure API response times for the key endpoints."""
 import argparse
 import os
 import statistics
@@ -44,11 +35,7 @@ def time_request(session, path):
 
 
 def time_endpoint(session, path, runs):
-    """Return (first request time, list of repeat request times) in ms.
-
-    The first request is reported separately because it is the one that
-    fills the stats cache; the repeats show cached performance.
-    """
+    """Return (first request time, list of repeat request times) in ms."""
     first = time_request(session, path)
     repeats = [time_request(session, path) for _ in range(runs)]
     return first, repeats

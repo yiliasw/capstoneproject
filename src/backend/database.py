@@ -1,8 +1,3 @@
-"""SQLite database setup and table models for the dropout-risk platform.
-
-Tables follow diagrams/database_schema.mmd. Run this file directly to create
-the database:  python -m src.backend.database
-"""
 import os
 from datetime import datetime, timezone
 from pathlib import Path
@@ -20,7 +15,6 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DB_URL = f"sqlite:///{PROJECT_ROOT / 'student_dropout_risk.db'}"
 DATABASE_URL = os.getenv("DATABASE_URL", DEFAULT_DB_URL)
 
-# check_same_thread=False lets FastAPI use the connection across threads.
 engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 Base = declarative_base()
@@ -28,15 +22,12 @@ Base = declarative_base()
 
 @event.listens_for(engine, "connect")
 def _enable_foreign_keys(dbapi_connection, connection_record):
-    """SQLite ignores foreign keys unless this is turned on per connection."""
     cursor = dbapi_connection.cursor()
     cursor.execute("PRAGMA foreign_keys=ON")
     cursor.close()
 
-
 def utc_now():
     return datetime.now(timezone.utc)
-
 
 class Dataset(Base):
     """One uploaded version of the CSV and its cloud storage locations."""
@@ -53,7 +44,6 @@ class Dataset(Base):
     students = relationship(
         "Student", back_populates="dataset", cascade="all, delete-orphan"
     )
-
 
 class Student(Base):
     """Core student record: demographics and the dropout outcome."""
@@ -95,7 +85,6 @@ class Student(Base):
         "RiskScore", back_populates="student", cascade="all, delete-orphan"
     )
 
-
 class Socioeconomic(Base):
     __tablename__ = "socioeconomic"
 
@@ -112,7 +101,6 @@ class Socioeconomic(Base):
     commute_time_mins = Column(Integer)
 
     student = relationship("Student", back_populates="socioeconomic")
-
 
 class Enrollment(Base):
     __tablename__ = "enrollment"
@@ -133,7 +121,6 @@ class Enrollment(Base):
 
     student = relationship("Student", back_populates="enrollment")
 
-
 class AcademicPerformance(Base):
     __tablename__ = "academic_performance"
 
@@ -152,7 +139,6 @@ class AcademicPerformance(Base):
 
     student = relationship("Student", back_populates="academic_performance")
 
-
 class Wellbeing(Base):
     __tablename__ = "wellbeing"
 
@@ -168,7 +154,6 @@ class Wellbeing(Base):
     extracurricular_activities = Column(Boolean)
 
     student = relationship("Student", back_populates="wellbeing")
-
 
 class RiskScore(Base):
     """A model's predicted dropout risk for a student at a point in time."""
@@ -188,14 +173,10 @@ class RiskScore(Base):
 
     student = relationship("Student", back_populates="risk_scores")
 
-
 def init_db():
-    """Create every table that does not exist yet (safe to run repeatedly)."""
     Base.metadata.create_all(bind=engine)
 
-
 def get_db():
-    """FastAPI dependency: yields a session and always closes it."""
     db = SessionLocal()
     try:
         yield db

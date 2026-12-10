@@ -1,9 +1,3 @@
-"""FastAPI backend for the Student Dropout Risk platform.
-
-Run from the project root:
-    uvicorn src.backend.main:app --reload
-API docs: http://localhost:8000/docs
-"""
 import math
 import os
 import re
@@ -32,20 +26,15 @@ load_dotenv()
 init_db()
 app = FastAPI(title="Student Dropout Risk API")
 
-# Files go to Google Cloud Storage when GCS_BUCKET_NAME is set in .env,
-# otherwise to a local storage/ folder (for development and tests).
 GCS_BUCKET_NAME = os.getenv("GCS_BUCKET_NAME")
 LOCAL_STORAGE_DIR = Path(
     os.getenv("LOCAL_STORAGE_DIR", PROJECT_ROOT / "storage"))
 SIGNED_URL_MINUTES = 15
 bucket = storage.Client().bucket(GCS_BUCKET_NAME) if GCS_BUCKET_NAME else None
 
-# Tables that make up one student record, in insert order.
 DETAIL_TABLES = [Socioeconomic, Enrollment, AcademicPerformance, Wellbeing]
 STUDENT_TABLES = [Student] + DETAIL_TABLES
 
-# Results of the /stats endpoints, kept until the data changes. Every
-# endpoint that writes to the database calls stats_cache.clear().
 stats_cache = {}
 
 # Columns that /stats/dropout-by can group on.
@@ -224,16 +213,7 @@ class BackupModel(BaseModel):
     created_at: datetime
 
 
-# Helper functions
-
 def join_and_filter(query, filters, tables=()):
-    """Join the tables a query needs and apply the optional filters.
-
-    `tables` lists the detail tables the query's columns come from. Tables
-    that a filter uses are added automatically. Joining only what is needed
-    matters: counting over all five joined tables took ~117 ms, compared
-    with ~0.1 ms for the students table alone (see docs/performance_report).
-    """
     needed = set(tables)
     if filters.family_income_level:
         needed.add(Socioeconomic)
@@ -264,7 +244,6 @@ def join_and_filter(query, filters, tables=()):
         query = query.filter(Student.dropout == filters.dropout)
     return query
 
-
 def student_query(db, filters):
     """Query for Student objects with their four detail tables loaded."""
     query = join_and_filter(db.query(Student), filters, DETAIL_TABLES)
@@ -275,7 +254,6 @@ def student_query(db, filters):
         contains_eager(Student.wellbeing),
     )
 
-
 def student_to_dict(student):
     """Combine a student and its detail tables into one flat dict."""
     record = {}
@@ -285,7 +263,6 @@ def student_to_dict(student):
         for column in part.__table__.columns:
             record[column.name] = getattr(part, column.name)
     return record
-
 
 def student_profile(db, student_id):
     """Flat student record plus latest risk score, or None if not found."""
@@ -308,19 +285,15 @@ def student_profile(db, student_id):
         }
     return record
 
-
 def round_or_none(value, digits=3):
     return round(value, digits) if value is not None else None
-
 
 def timestamp():
     return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
-
 def safe_filename(name):
     """Keep only the base name and safe characters from an uploaded name."""
     return re.sub(r"[^A-Za-z0-9._-]", "_", Path(name).name)
-
 
 def local_storage_path(name):
     """Path inside the local storage folder, blocking ../ tricks."""
@@ -329,7 +302,6 @@ def local_storage_path(name):
     if root not in path.parents:
         raise FileNotFoundError(name)
     return path
-
 
 def save_file(local_path, name, content_type):
     """Store a file (e.g. raw/data.csv) in GCS or locally. Returns its URI."""
@@ -342,7 +314,6 @@ def save_file(local_path, name, content_type):
     shutil.copyfile(local_path, dest)
     return f"local://{name}"
 
-
 def delete_file(name):
     if bucket:
         blob = bucket.blob(name)
@@ -350,7 +321,6 @@ def delete_file(name):
             blob.delete()
     else:
         local_storage_path(name).unlink(missing_ok=True)
-
 
 def get_signed_url(name):
     """Temporary GCS download link. Raises FileNotFoundError."""
@@ -363,13 +333,11 @@ def get_signed_url(name):
         method="GET",
     )
 
-
 @app.get("/health")
 def health(db: Session = Depends(get_db)):
     students = db.query(func.count(Student.student_id)).scalar()
     return {"status": "ok", "students": students,
             "storage": "gcs" if bucket else "local"}
-
 
 @app.post("/data/upload", response_model=UploadResultModel)
 def upload_dataset(file: UploadFile = File(...),
@@ -406,7 +374,6 @@ def upload_dataset(file: UploadFile = File(...),
     result["raw_file_uri"] = raw_uri
     return result
 
-
 @app.get("/data/datasets", response_model=List[DatasetModel])
 def get_datasets(db: Session = Depends(get_db)):
     datasets = db.query(Dataset).order_by(Dataset.dataset_id).all()
@@ -422,7 +389,6 @@ def get_datasets(db: Session = Depends(get_db)):
         } for d in datasets
     ]
 
-
 @app.delete("/data/datasets/{dataset_id}")
 def delete_dataset(dataset_id: int, db: Session = Depends(get_db)):
     """Delete a dataset; the database cascades to all of its students."""
@@ -435,7 +401,6 @@ def delete_dataset(dataset_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Dataset not found")
     return {"message": f"Dataset {dataset_id} deleted"}
 
-
 @app.get("/data/retrieve", response_model=StudentPageModel)
 def retrieve_students(filters: StudentFilters = Depends(),
                       limit: int = 100, offset: int = 0,
@@ -444,8 +409,6 @@ def retrieve_students(filters: StudentFilters = Depends(),
     if limit < 1 or limit > 1000 or offset < 0:
         raise HTTPException(status_code=400,
                             detail="limit must be 1-1000, offset >= 0")
-
-    # Counting needs no detail tables unless a filter uses them.
     total = join_and_filter(
         db.query(func.count(Student.student_id)), filters).scalar()
     students = (student_query(db, filters)
@@ -460,14 +423,12 @@ def retrieve_students(filters: StudentFilters = Depends(),
         "items": [student_to_dict(s) for s in students],
     }
 
-
 @app.get("/students/{student_id}", response_model=StudentProfileModel)
 def get_student(student_id: int, db: Session = Depends(get_db)):
     student = student_profile(db, student_id)
     if student is None:
         raise HTTPException(status_code=404, detail="Student not found")
     return student
-
 
 @app.post("/students", response_model=StudentProfileModel, status_code=201)
 def create_student(new_student: NewStudentModel,
@@ -486,7 +447,6 @@ def create_student(new_student: NewStudentModel,
     stats_cache.clear()
     return student_profile(db, new_student.student_id)
 
-
 @app.put("/students/{student_id}", response_model=StudentProfileModel)
 def update_student(student_id: int, updated: StudentModel,
                    db: Session = Depends(get_db)):
@@ -504,7 +464,6 @@ def update_student(student_id: int, updated: StudentModel,
     stats_cache.clear()
     return student_profile(db, student_id)
 
-
 @app.delete("/students/{student_id}")
 def delete_student(student_id: int, db: Session = Depends(get_db)):
     """Delete a student; the database cascades to the detail tables."""
@@ -516,9 +475,6 @@ def delete_student(student_id: int, db: Session = Depends(get_db)):
     if not deleted:
         raise HTTPException(status_code=404, detail="Student not found")
     return {"message": f"Student {student_id} deleted"}
-
-
-# Statistics
 
 @app.get("/stats/summary", response_model=SummaryModel)
 def get_summary(filters: StudentFilters = Depends(),
@@ -540,7 +496,6 @@ def get_summary(filters: StudentFilters = Depends(),
         [AcademicPerformance],
     ).one()
 
-    # Students whose most recent risk score is "High".
     latest_scores = (db.query(func.max(RiskScore.score_id))
                      .group_by(RiskScore.student_id))
     high_risk_ids = db.query(RiskScore.student_id).filter(
@@ -583,7 +538,7 @@ def get_dropout_by(factor: str, filters: StudentFilters = Depends(),
                 db.query(column, func.count(Student.student_id),
                          func.sum(cast(Student.dropout, Integer))),
                 filters,
-                [column.class_],  # the table this column belongs to
+                [column.class_],
             )
             .group_by(column)
             .order_by(column)
@@ -611,9 +566,6 @@ def get_correlations(filters: StudentFilters = Depends(),
     if cache_key in stats_cache:
         return stats_cache[cache_key]
 
-    # Pearson correlation only needs a few totals per column, so SQLite
-    # adds them up in one pass instead of sending 100,000 rows to Python
-    # (~0.5 s instead of ~2.3 s; see docs/performance_report.md).
     y = cast(Student.dropout, Float)
     sums = [func.count(Student.student_id), func.sum(y), func.sum(y * y)]
     for column in CORRELATION_COLUMNS:
@@ -628,8 +580,6 @@ def get_correlations(filters: StudentFilters = Depends(),
         for i, column in enumerate(CORRELATION_COLUMNS):
             sum_x, sum_xx, sum_xy = row[3 + 3 * i: 6 + 3 * i]
             x_spread = n * sum_xx - sum_x ** 2
-            # Skip columns (or a dropout value) that never change: their
-            # correlation is undefined. The tolerance absorbs rounding.
             if x_spread <= 1e-9 * n * sum_xx or \
                     y_spread <= 1e-9 * n * sum_yy:
                 continue
@@ -640,9 +590,6 @@ def get_correlations(filters: StudentFilters = Depends(),
 
     stats_cache[cache_key] = result
     return result
-
-
-# Files (cloud storage)
 
 @app.get("/files", response_model=List[FileModel])
 def list_files(prefix: str = ""):
@@ -665,7 +612,6 @@ def list_files(prefix: str = ""):
             })
     return files
 
-
 @app.get("/files/url", response_model=FileUrlModel)
 def get_file_url(name: str, request: Request):
     """Download link for a stored file (a signed URL when using GCS)."""
@@ -681,7 +627,6 @@ def get_file_url(name: str, request: Request):
     url = request.url_for("download_file").include_query_params(name=name)
     return {"name": name, "url": str(url), "expires_in_minutes": None}
 
-
 @app.get("/files/download")
 def download_file(name: str):
     """Download a stored file (redirects to a signed URL when using GCS)."""
@@ -694,9 +639,6 @@ def download_file(name: str):
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="File not found")
     return FileResponse(path, filename=path.name)
-
-
-# Admin
 
 @app.post("/admin/backup", response_model=BackupModel)
 def backup_database():

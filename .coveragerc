@@ -1,0 +1,6 @@
+[run]
+# Command-line tools run by hand (against a live server or real GCS),
+# not app code.
+omit =
+    src/backend/benchmark.py
+    src/backend/check_gcs.py
